@@ -3,89 +3,70 @@
 #include "asio.hpp"
 
 #include <deque>
+#include <future>
 #include <memory>
 #include <string>
 
-
 namespace client
 {
-    /// @brief Manages an asynchronous TCP connection to the chat server.
-    ///
-    /// Handles establishing the connection, sending messages, receiving
-    /// incoming data, and closing the connection.
-    ///
-    /// This class is responsible only for networking. Terminal input
-    /// and output policies are managed by main.cpp.
-    class ChatClient final 
+    enum class RegistrationStatus
+    {
+        Accepted,
+        Rejected,
+        Disconnected,
+        TimedOut,
+        ProtocolError
+    };
+
+    struct RegistrationResult
+    {
+        RegistrationStatus status;
+        std::string message;
+    };
+
+    /// @brief One-shot asynchronous TCP chat client.
+    /// Call connect() before running the I/O context; all subsequent
+    /// operations must execute on its single I/O thread.
+    class ChatClient final
         : public std::enable_shared_from_this<ChatClient>
     {
     public:
-        /// @brief Constructs a chat client using the provided I/O context.
-        ///
-        /// @param io_context Boost.Asio I/O context used for asynchronous operations.
         explicit ChatClient(asio::io_context& io_context);
 
-        /// @brief Establishes a connection to the chat server.
-        ///
-        /// Resolves the specified host and port, connects to the server,
-        /// and registers the client using the provided username.
-        ///
-        /// @param host Hostname or IP address of the chat server.
-        /// @param port Port number or service name of the chat server.
-        /// @param username username used to identify the client in the chatroom.
-        void connect(const std::string& host,
-                     const std::string& port,
-                     const std::string& username);
+        /// @brief Starts DNS resolution, connection and username registration.
+        /// The future becomes ready when registration succeeds or fails.
+        std::future<RegistrationResult> connect(const std::string& host,
+                                                const std::string& port,
+                                                const std::string& username);
 
-        /// @brief Queues a message to be sent to the chat server.
-        ///
-        /// Schedules the message for asynchronous transmission.
-        /// Must be called on the I/O context thread or before
-        /// io_context.run() is started.
-        ///
-        /// @param line Message to send to the server.
+        /// @brief Queues a chat message after successful registration.
         void send(const std::string& line);
 
-        /// @brief Stops the client and closes the TCP connection.
-        ///
-        /// Terminates further networking operations and releases
-        /// the underlying socket resources.
+        /// @brief Drains queued writes and then closes the connection.
+        /// A deadline bounds how long pending writes may delay shutdown.
         void stop();
 
     private:
-        /// @brief Asynchronously reads the next line from the server.
-        ///
-        /// Processes incoming data and continues receiving messages
-        /// while the connection remains active.
+        void enqueue(const std::string& line);
         void read_line();
-
-        /// @brief Asynchronously sends the next queued message.
-        ///
-        /// Retrieves the next message from the outgoing queue and
-        /// initiates its transmission through the TCP socket.
         void write_next();
+        void finish_registration(RegistrationResult result);
+        void close(RegistrationResult result);
 
-    private:
-        /// @brief Indicates whether the client has been stopped.
-        ///
-        /// Prevents further networking operations after shutdown.
+        bool m_started = false;
+        bool m_registration_finished = false;
+        bool m_registered = false;
+        bool m_stopping = false;
         bool m_stopped = false;
 
-        /// @brief Stores incoming data received from the server.
-        ///
-        /// Acts as a buffer for assembling messages read from the TCP socket.
-        std::string m_input;
+        std::promise<RegistrationResult> m_registration_promise;
 
-        /// @brief Stores messages waiting to be sent to the server.
-        ///
-        /// Maintains the order of outgoing messages and ensures they
-        /// are transmitted sequentially.
+        std::string m_input;
         std::deque<std::string> m_outbox;
 
-        /// @brief TCP socket used for communication with the chat server.
-        ///
-        /// Handles asynchronous read and write operations over
-        /// the established connection.
+        asio::ip::tcp::resolver m_resolver;
         asio::ip::tcp::socket m_socket;
+        asio::steady_timer m_registration_timer;
+        asio::steady_timer m_shutdown_timer;
     };
 }

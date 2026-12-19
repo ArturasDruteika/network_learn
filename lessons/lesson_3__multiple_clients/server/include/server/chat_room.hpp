@@ -56,7 +56,8 @@ namespace server
         /// if they are a member.
         ///
         /// @param message Message to broadcast.
-        void broadcast(const std::string& message) override;
+        void broadcast(const std::string& message,
+                       const std::shared_ptr<IChatParticipant>& sender = nullptr) override;
 
     private:
         /// @brief Collection of active chatroom participants.

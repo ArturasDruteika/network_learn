@@ -27,11 +27,15 @@ namespace server
         return false;
     }
 
-    void ChatRoom::broadcast(const std::string& message)
+    void ChatRoom::broadcast(const std::string& message,
+                             const std::shared_ptr<IChatParticipant>& sender)
     {
         spdlog::info("{}", message);
 
         for (const std::shared_ptr<server::IChatParticipant>& member : m_members)
-            member->deliver(message);
+        {
+            if (member != sender)
+                member->deliver(message);
+        }
     }
 }

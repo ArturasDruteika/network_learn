@@ -1,7 +1,7 @@
 #pragma once
 
 
-#include "i_chat_participant.hpp"
+#include "server/i_chat_participant.hpp"
 
 #include <memory>
 #include <string>
@@ -55,6 +55,7 @@ namespace server
         /// if they are a member.
         ///
         /// @param message Message to broadcast.
-        virtual void broadcast(const std::string& message) = 0;
+        virtual void broadcast(const std::string& message,
+                               const std::shared_ptr<IChatParticipant>& sender = nullptr) = 0;
     };
 }

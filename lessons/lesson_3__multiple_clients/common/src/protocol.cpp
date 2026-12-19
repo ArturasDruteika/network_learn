@@ -1,8 +1,6 @@
 #include "common/protocol.hpp"
 
 #include <algorithm>
-#include <cctype>
-
 
 namespace common
 {
@@ -11,11 +9,13 @@ namespace common
         if (name.empty() || name.size() > max_name_length)
             return false;
 
-        return std::all_of(name.begin(),
-                           name.end(),
+        return std::all_of(name.begin(), name.end(),
                            [](unsigned char character)
                            {
-                               return std::isalnum(character) || character == '_' || character == '-';
+                               return (character >= 'A' && character <= 'Z') ||
+                                      (character >= 'a' && character <= 'z') ||
+                                      (character >= '0' && character <= '9') ||
+                                      character == '_' || character == '-';
                            });
     }
 
